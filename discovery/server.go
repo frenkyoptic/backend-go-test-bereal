@@ -82,5 +82,5 @@ func (s *Server) DeletePost(ctx context.Context, req *pbdiscovery.DeletePostRequ
 }
 
 func (s *Server) Close() {
-	s.Close()
+	s.service.Close()
 }
