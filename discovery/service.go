@@ -35,11 +35,13 @@ func MustNewService(pageSize uint) Service {
 }
 
 func (s *service) AddPost(ctx context.Context, p *AddPost) (*Post, error) {
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
 
 	//TODO ctx is not used, but it can be used to cancel the operation if needed
-	id := s.newID()
 	post := &Post{
-		ID:          id,
+		ID:          s.newID(),
 		OwnerID:     p.OwnerID,
 		FrontPicUrl: p.FrontPicUrl,
 		BackPicUrl:  p.BackPicUrl,

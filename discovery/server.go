@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"context"
+	"errors"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -29,39 +30,23 @@ func (s *Server) AddPost(ctx context.Context, req *pbdiscovery.AddPostRequest) (
 		BackPicUrl:  req.Post.BackPicUrl,
 	})
 	if err != nil {
-		return &pbdiscovery.AddPostResponse{
-			Success: false,
-		}, err
+		return nil, toStatus(err)
 	}
 	return &pbdiscovery.AddPostResponse{
 		Success: true,
-		Post: &pbdiscovery.Post{
-			Id:          post.ID,
-			Owner:       post.OwnerID,
-			FrontPicUrl: post.FrontPicUrl,
-			BackPicUrl:  post.BackPicUrl,
-		},
+		Post:    toProto(post),
 	}, nil
 }
 
 func (s *Server) GetPosts(ctx context.Context, req *pbdiscovery.GetPostsRequest) (*pbdiscovery.GetPostsResponse, error) {
 	page, err := s.service.GetPosts(ctx, req.GetCursor())
 	if err != nil {
-		return &pbdiscovery.GetPostsResponse{
-			Success: false,
-		}, err
+		return nil, toStatus(err)
 	}
-
 	data := make([]*pbdiscovery.Post, len(page.Data))
 	for i, post := range page.Data {
-		data[i] = &pbdiscovery.Post{
-			Id:          post.ID,
-			Owner:       post.OwnerID,
-			FrontPicUrl: post.FrontPicUrl,
-			BackPicUrl:  post.BackPicUrl,
-		}
+		data[i] = toProto(post)
 	}
-
 	return &pbdiscovery.GetPostsResponse{
 		Success: true,
 		Cursor:  page.Cursor,
@@ -72,15 +57,27 @@ func (s *Server) GetPosts(ctx context.Context, req *pbdiscovery.GetPostsRequest)
 func (s *Server) DeletePost(ctx context.Context, req *pbdiscovery.DeletePostRequest) (*pbdiscovery.DeletePostResponse, error) {
 	success, err := s.service.DeletePost(ctx, req.GetPostId())
 	if err != nil {
-		return &pbdiscovery.DeletePostResponse{
-			Success: false,
-		}, err
+		return nil, toStatus(err)
 	}
-	return &pbdiscovery.DeletePostResponse{
-		Success: success,
-	}, nil
+	return &pbdiscovery.DeletePostResponse{Success: success}, nil
 }
 
 func (s *Server) Close() {
 	s.service.Close()
+}
+
+func toProto(post *Post) *pbdiscovery.Post {
+	return &pbdiscovery.Post{
+		Id:          post.ID,
+		Owner:       post.OwnerID,
+		FrontPicUrl: post.FrontPicUrl,
+		BackPicUrl:  post.BackPicUrl,
+	}
+}
+
+func toStatus(err error) error {
+	if errors.Is(err, ErrInvalidArgument) {
+		return status.Error(codes.InvalidArgument, err.Error())
+	}
+	return status.Error(codes.Internal, "internal error")
 }
