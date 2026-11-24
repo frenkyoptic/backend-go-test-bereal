@@ -20,12 +20,15 @@ type service struct {
 
 func NewService(pageSize uint) Service {
 	return &service{
+		//TODO: configurable capacity, for now we just use 10
 		posts:    make([]*Post, 0, 10),
 		pageSize: pageSize,
 	}
 }
 
 func (s *service) AddPost(ctx context.Context, p *AddPost) (*Post, error) {
+
+	//TODO ctx is not used, but it can be used to cancel the operation if needed
 	id := util.MustGetNewID()
 	post := &Post{
 		ID:          id,

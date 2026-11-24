@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"context"
+	"fmt"
 
 	pbdiscovery "github.com/BeReal-Candidates/backend-go-test/protob/discovery/v1"
 )
@@ -10,6 +11,7 @@ type Server struct {
 	service Service
 }
 
+//TODO replace it with MustNewServer() if you want to panic on error
 func NewServer(service Service) (*Server, error) {
 	return &Server{
 		service: service,
@@ -17,17 +19,19 @@ func NewServer(service Service) (*Server, error) {
 }
 
 func (s *Server) AddPost(ctx context.Context, req *pbdiscovery.AddPostRequest) (*pbdiscovery.AddPostResponse, error) {
+	if req == nil || req.Post == nil {
+		return &pbdiscovery.AddPostResponse{Success: false}, fmt.Errorf("invalid request: %v", req)
+	}
 	post, err := s.service.AddPost(ctx, &AddPost{
 		OwnerID:     req.Post.Owner,
 		FrontPicUrl: req.Post.FrontPicUrl,
-		BackPicUrl:  req.Post.FrontPicUrl,
+		BackPicUrl:  req.Post.BackPicUrl,
 	})
 	if err != nil {
 		return &pbdiscovery.AddPostResponse{
 			Success: false,
 		}, err
 	}
-
 	return &pbdiscovery.AddPostResponse{
 		Success: true,
 		Post: &pbdiscovery.Post{
@@ -77,4 +81,6 @@ func (s *Server) DeletePost(ctx context.Context, req *pbdiscovery.DeletePostRequ
 	}, nil
 }
 
-func (*Server) Close() {}
+func (s *Server) Close() {
+	s.Close()
+}

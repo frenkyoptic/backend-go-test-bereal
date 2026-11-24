@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -13,36 +14,33 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/reflection"
 
-	pbdiscovery "github.com/BeReal-Candidates/backend-go-test/protob/discovery/v1"
-
 	"github.com/BeReal-Candidates/backend-go-test/discovery"
+	pbdiscovery "github.com/BeReal-Candidates/backend-go-test/protob/discovery/v1"
 )
 
-var DefaultPageSize = uint(3)
+const defaultPageSize = uint(3)
 
 func main() {
 	ctx, cf := context.WithCancel(context.Background())
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)    // interrupt signal sent from terminal
 	signal.Notify(sig, syscall.SIGTERM) // sigterm signal sent from kubernetes
-
-	lis, err := CreateListener("localhost", 8080)
+	lis, err := createListener("localhost", 8080)
 	if err != nil {
 		panic(err)
 	}
-	srv := CreateGrpcServer(false)
+	srv := createGrpcServer(false)
 	discoveryServer, err := discovery.NewServer(discovery.NewService(getPageSize()))
 	if err != nil {
 		panic(err)
 	}
 	pbdiscovery.RegisterDiscoveryServiceServer(srv, discoveryServer)
-
 	chanAllClose := make(chan bool, 1)
 	go func() {
 		<-ctx.Done()
 		log.Println("closing resources...")
 		srv.GracefulStop()
-		lis.Close()
+		_ = lis.Close()
 		discoveryServer.Close()
 		close(chanAllClose)
 	}()
@@ -53,7 +51,6 @@ func main() {
 		}
 		sig <- os.Kill
 	}()
-
 	<-sig
 	log.Println("received a close signal")
 	cf()
@@ -61,7 +58,7 @@ func main() {
 	log.Println("everything is closed, bye")
 }
 
-func CreateListener(host string, port int) (net.Listener, error) {
+func createListener(host string, port int) (net.Listener, error) {
 	addr := fmt.Sprintf("%s:%d", host, port)
 	lis, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -71,7 +68,7 @@ func CreateListener(host string, port int) (net.Listener, error) {
 	return lis, nil
 }
 
-func CreateGrpcServer(enableReflection bool) *grpc.Server {
+func createGrpcServer(enableReflection bool) *grpc.Server {
 	grpcServer := grpc.NewServer()
 	if enableReflection {
 		reflection.Register(grpcServer)
@@ -80,14 +77,9 @@ func CreateGrpcServer(enableReflection bool) *grpc.Server {
 }
 
 func getPageSize() uint {
-	pageSizeStr, exists := os.LookupEnv("PAGE_SIZE")
-	if !exists {
-		return DefaultPageSize
-	}
-
-	i, err := strconv.ParseUint(pageSizeStr, 10, 0)
+	i, err := strconv.ParseUint(os.Getenv("PAGE_SIZE"), 10, 0)
 	if err != nil {
-		return DefaultPageSize
+		return defaultPageSize
 	}
-	return uint(i)
+	return cmp.Or(uint(i), defaultPageSize)
 }
