@@ -2,6 +2,7 @@ package discovery
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/BeReal-Candidates/backend-go-test/util"
 )
@@ -13,23 +14,30 @@ type Service interface {
 	Close()
 }
 
+const initialCapacity = 10
+
 type service struct {
 	posts    []*Post
 	pageSize uint
+	newID    func() string
 }
 
-func NewService(pageSize uint) Service {
+func MustNewService(pageSize uint) Service {
+	newID, err := util.NewIDGenerator()
+	if err != nil {
+		panic(fmt.Sprintf("discovery: make ID generator: %v", err))
+	}
 	return &service{
-		//TODO: configurable capacity, for now we just use 10
-		posts:    make([]*Post, 0, 10),
+		posts:    make([]*Post, 0, initialCapacity),
 		pageSize: pageSize,
+		newID:    newID,
 	}
 }
 
 func (s *service) AddPost(ctx context.Context, p *AddPost) (*Post, error) {
 
 	//TODO ctx is not used, but it can be used to cancel the operation if needed
-	id := util.MustGetNewID()
+	id := s.newID()
 	post := &Post{
 		ID:          id,
 		OwnerID:     p.OwnerID,

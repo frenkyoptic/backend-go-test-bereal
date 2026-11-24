@@ -2,7 +2,9 @@ package discovery
 
 import (
 	"context"
-	"fmt"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	pbdiscovery "github.com/BeReal-Candidates/backend-go-test/protob/discovery/v1"
 )
@@ -11,16 +13,15 @@ type Server struct {
 	service Service
 }
 
-//TODO replace it with MustNewServer() if you want to panic on error
-func NewServer(service Service) (*Server, error) {
+func NewServer(service Service) *Server {
 	return &Server{
 		service: service,
-	}, nil
+	}
 }
 
 func (s *Server) AddPost(ctx context.Context, req *pbdiscovery.AddPostRequest) (*pbdiscovery.AddPostResponse, error) {
-	if req == nil || req.Post == nil {
-		return &pbdiscovery.AddPostResponse{Success: false}, fmt.Errorf("invalid request: %v", req)
+	if req.GetPost() == nil {
+		return nil, status.Error(codes.InvalidArgument, "post is required")
 	}
 	post, err := s.service.AddPost(ctx, &AddPost{
 		OwnerID:     req.Post.Owner,
@@ -44,7 +45,7 @@ func (s *Server) AddPost(ctx context.Context, req *pbdiscovery.AddPostRequest) (
 }
 
 func (s *Server) GetPosts(ctx context.Context, req *pbdiscovery.GetPostsRequest) (*pbdiscovery.GetPostsResponse, error) {
-	page, err := s.service.GetPosts(ctx, req.Cursor)
+	page, err := s.service.GetPosts(ctx, req.GetCursor())
 	if err != nil {
 		return &pbdiscovery.GetPostsResponse{
 			Success: false,
@@ -69,13 +70,12 @@ func (s *Server) GetPosts(ctx context.Context, req *pbdiscovery.GetPostsRequest)
 }
 
 func (s *Server) DeletePost(ctx context.Context, req *pbdiscovery.DeletePostRequest) (*pbdiscovery.DeletePostResponse, error) {
-	success, err := s.service.DeletePost(ctx, req.PostId)
+	success, err := s.service.DeletePost(ctx, req.GetPostId())
 	if err != nil {
 		return &pbdiscovery.DeletePostResponse{
 			Success: false,
 		}, err
 	}
-
 	return &pbdiscovery.DeletePostResponse{
 		Success: success,
 	}, nil

@@ -18,7 +18,10 @@ import (
 	pbdiscovery "github.com/BeReal-Candidates/backend-go-test/protob/discovery/v1"
 )
 
-const defaultPageSize = uint(3)
+const (
+	defaultPageSize = uint(3)
+	pageSizeEnv     = "PAGE_SIZE"
+)
 
 func main() {
 	ctx, cf := context.WithCancel(context.Background())
@@ -30,10 +33,7 @@ func main() {
 		panic(err)
 	}
 	srv := createGrpcServer(false)
-	discoveryServer, err := discovery.NewServer(discovery.NewService(getPageSize()))
-	if err != nil {
-		panic(err)
-	}
+	discoveryServer := discovery.NewServer(discovery.MustNewService(getPageSize()))
 	pbdiscovery.RegisterDiscoveryServiceServer(srv, discoveryServer)
 	chanAllClose := make(chan bool, 1)
 	go func() {
@@ -77,7 +77,7 @@ func createGrpcServer(enableReflection bool) *grpc.Server {
 }
 
 func getPageSize() uint {
-	i, err := strconv.ParseUint(os.Getenv("PAGE_SIZE"), 10, 0)
+	i, err := strconv.ParseUint(os.Getenv(pageSizeEnv), 10, 0)
 	if err != nil {
 		return defaultPageSize
 	}

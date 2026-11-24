@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"testing"
 )
 
@@ -20,8 +21,9 @@ func TestGetPageSize(t *testing.T) {
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
-			if !tc.unset {
-				t.Setenv("PAGE_SIZE", tc.given)
+			t.Setenv(pageSizeEnv, tc.given)
+			if tc.unset {
+				_ = os.Unsetenv(pageSizeEnv)
 			}
 			if got := getPageSize(); got != tc.want {
 				t.Errorf("got: %d, want: %d", got, tc.want)
