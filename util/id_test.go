@@ -39,6 +39,7 @@ func BenchmarkNewIDGenerator(b *testing.B) {
 }
 
 func TestNewSeqID(t *testing.T) {
+	t.Parallel()
 	testCases := map[string]struct {
 		seq    uint64
 		random string
@@ -51,6 +52,7 @@ func TestNewSeqID(t *testing.T) {
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			if got := NewSeqID(tc.seq, tc.random); got != tc.wantID {
 				t.Errorf("got: %q, wantID: %q", got, tc.wantID)
 			}
@@ -59,6 +61,7 @@ func TestNewSeqID(t *testing.T) {
 }
 
 func TestParseSeq(t *testing.T) {
+	t.Parallel()
 	testCases := map[string]struct {
 		givenID string
 		wantSeq uint64
@@ -74,6 +77,7 @@ func TestParseSeq(t *testing.T) {
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			got, err := ParseSeq(tc.givenID)
 			if (err != nil) != tc.wantErr {
 				t.Fatalf("got error: %v, wantErr: %v", err, tc.wantErr)

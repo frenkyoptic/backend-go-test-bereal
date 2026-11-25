@@ -32,6 +32,7 @@ func testIDs(seqs ...uint64) []string {
 }
 
 func TestGetPosts(t *testing.T) {
+	t.Parallel()
 	testCases := map[string]struct {
 		givenPosts []string
 		deleted    []string
@@ -116,6 +117,7 @@ func TestGetPosts(t *testing.T) {
 	}
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			ctx := t.Context()
 			s := newTestService(testPageSize)
 			for _, wantID := range tc.givenPosts {
