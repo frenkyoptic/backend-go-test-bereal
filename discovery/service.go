@@ -16,11 +16,9 @@ type Service interface {
 	Close()
 }
 
-const initialCapacity = 10
-
 type service struct {
 	mu        sync.RWMutex
-	posts     []*Post
+	posts     store
 	live      bitmap // the sequence numbers of the live posts
 	next      uint64 // the next sequence number to issue
 	pageSize  uint
@@ -34,7 +32,6 @@ func MustNewService(pageSize uint) Service {
 		panic(fmt.Sprintf("discovery: make ID generator for random part of postID: %v", err))
 	}
 	return &service{
-		posts:     make([]*Post, 0, initialCapacity),
 		pageSize:  pageSize,
 		newRandom: newRandom,
 	}
@@ -60,7 +57,7 @@ func (s *service) AddPost(ctx context.Context, p *AddPost) (*Post, error) {
 	}
 	s.mu.Lock()
 	post.ID = util.NewSeqID(s.next, random)
-	s.posts = append(s.posts, post)
+	s.posts.put(s.next, post)
 	s.live.set(s.next)
 	s.next++
 	s.mu.Unlock()
@@ -86,7 +83,7 @@ func (s *service) GetPosts(ctx context.Context, cursor string) (Page[*Post], err
 	data := make([]*Post, 0, min(uint64(s.pageSize), start))
 	// The bitmap gives the next older live post. It skips the deleted posts.
 	for seq, ok := s.live.prev(start); ok && uint(len(data)) < s.pageSize; seq, ok = s.live.prev(seq) {
-		data = append(data, s.posts[seq])
+		data = append(data, s.posts.get(seq))
 	}
 	return Page[*Post]{
 		Data:   data,
@@ -122,11 +119,11 @@ func (s *service) DeletePost(ctx context.Context, postID string) (bool, error) {
 	if seq >= s.next {
 		return false, nil
 	}
-	post := s.posts[seq]
+	post := s.posts.get(seq)
 	if post == nil || post.ID != postID {
 		return false, nil
 	}
-	s.posts[seq] = nil
+	s.posts.remove(seq)
 	s.live.clear(seq)
 	return true, nil
 }
