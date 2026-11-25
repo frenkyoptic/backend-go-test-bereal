@@ -69,3 +69,5 @@ Memory:
 - Bitmap: 1 bit for each post ID ever issued (about 125 KB per million). It is never released.
 
 Known limit: the bitmap has one level, so a very long row of deleted posts is skipped 64 posts per step. More levels would make this O(log n).
+
+This is not perfect, and i still want to improve it, but i it is super late and i want to sleep. It was fun to do! Thanks for this experience!
