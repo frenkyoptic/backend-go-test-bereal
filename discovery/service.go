@@ -21,6 +21,7 @@ const initialCapacity = 10
 type service struct {
 	mu        sync.RWMutex
 	posts     []*Post
+	live      bitmap // the sequence numbers of the live posts
 	next      uint64 // the next sequence number to issue
 	pageSize  uint
 	newRandom func() string // makes the random part of a post ID
@@ -59,8 +60,9 @@ func (s *service) AddPost(ctx context.Context, p *AddPost) (*Post, error) {
 	}
 	s.mu.Lock()
 	post.ID = util.NewSeqID(s.next, random)
-	s.next++
 	s.posts = append(s.posts, post)
+	s.live.set(s.next)
+	s.next++
 	s.mu.Unlock()
 	return post, nil
 }
@@ -70,7 +72,7 @@ func (s *service) GetPosts(ctx context.Context, cursor string) (Page[*Post], err
 	if err := ctx.Err(); err != nil {
 		return Page[*Post]{}, err
 	}
-	var cursorSeq uint64
+	cursorSeq := uint64(0)
 	if cursor != "" {
 		seq, err := util.ParseSeq(cursor)
 		if err != nil {
@@ -80,23 +82,30 @@ func (s *service) GetPosts(ctx context.Context, cursor string) (Page[*Post], err
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	// The page holds givenPosts with a sequence number less than start.
-	start := s.next
-	if cursor != "" && cursorSeq < s.next {
-		start = cursorSeq
-	}
-	// The position of a post in the slice is its sequence number.
+	start := applyCursor(cursor, s.next, cursorSeq)
 	data := make([]*Post, 0, min(uint64(s.pageSize), start))
-	for seq := start; seq > 0 && uint(len(data)) < s.pageSize; seq-- {
-		if post := s.posts[seq-1]; post != nil {
-			data = append(data, post)
-		}
+	// The bitmap gives the next older live post. It skips the deleted posts.
+	for seq, ok := s.live.prev(start); ok && uint(len(data)) < s.pageSize; seq, ok = s.live.prev(seq) {
+		data = append(data, s.posts[seq])
 	}
-	page := Page[*Post]{Data: data}
+	return Page[*Post]{
+		Data:   data,
+		Cursor: pageCursor(data),
+	}, nil
+}
+
+func applyCursor(cursor string, next, seq uint64) uint64 {
+	if cursor != "" && seq < next {
+		return seq
+	}
+	return next
+}
+
+func pageCursor(data []*Post) string {
 	if len(data) > 0 {
-		page.Cursor = data[len(data)-1].ID
+		return data[len(data)-1].ID
 	}
-	return page, nil
+	return ""
 }
 
 // DeletePost deleting post from feed
@@ -118,6 +127,7 @@ func (s *service) DeletePost(ctx context.Context, postID string) (bool, error) {
 		return false, nil
 	}
 	s.posts[seq] = nil
+	s.live.clear(seq)
 	return true, nil
 }
 
