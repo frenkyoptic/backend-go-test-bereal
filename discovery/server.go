@@ -76,8 +76,12 @@ func toProto(post *Post) *pbdiscovery.Post {
 }
 
 func toStatus(err error) error {
-	if errors.Is(err, ErrInvalidArgument) {
+	switch {
+	case errors.Is(err, ErrInvalidArgument):
 		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return status.FromContextError(err).Err()
+	default:
+		return status.Error(codes.Internal, "internal error")
 	}
-	return status.Error(codes.Internal, "internal error")
 }
