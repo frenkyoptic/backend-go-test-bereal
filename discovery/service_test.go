@@ -3,6 +3,7 @@ package discovery
 import (
 	"errors"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/BeReal-Candidates/backend-go-test/util"
@@ -11,6 +12,8 @@ import (
 const (
 	testPageSize = 3
 	testRandom   = "random"
+	testWorkers  = 8
+	testRounds   = 200
 )
 
 func newTestService(pageSize uint) Service {
@@ -149,5 +152,39 @@ func TestGetPosts(t *testing.T) {
 				t.Errorf("got cursor: %q, want: %q", page.Cursor, tc.wantCursor)
 			}
 		})
+	}
+}
+
+func TestServiceParallel(t *testing.T) {
+	ctx := t.Context()
+	s := newTestService(testPageSize)
+	var wg sync.WaitGroup
+	for range testWorkers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for range testRounds {
+				post, err := s.AddPost(ctx, &AddPost{OwnerID: "owner", FrontPicUrl: "front", BackPicUrl: "back"})
+				if err != nil {
+					t.Errorf("AddPost error: %v", err)
+					return
+				}
+				if _, err := s.GetPosts(ctx, ""); err != nil {
+					t.Errorf("GetPosts error: %v", err)
+				}
+				if ok, err := s.DeletePost(ctx, post.ID); err != nil || !ok {
+					t.Errorf("DeletePost(%q) = %v, %v", post.ID, ok, err)
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	// feed should be empty
+	page, err := s.GetPosts(ctx, "")
+	if err != nil {
+		t.Fatalf("GetPosts error: %v", err)
+	}
+	if len(page.Data) != 0 || page.Cursor != "" {
+		t.Errorf("got: %d posts and cursor %q, want: no posts and no cursor", len(page.Data), page.Cursor)
 	}
 }
